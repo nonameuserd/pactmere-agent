@@ -8,18 +8,18 @@ export {
   type HostReceiptStatus,
 } from "./events.js";
 export { createHandoffOperationId, handoffFence } from "./concurrency.js";
-export { Haven } from "./client.js";
+export { Pactmere } from "./client.js";
 export {
-  formatHavenAuthorization,
-  formatHavenSessionAuthorization,
-  havenAuthHeaders,
-  havenSessionAuthHeaders,
+  formatPactmereAuthorization,
+  formatPactmereSessionAuthorization,
+  pactmereAuthHeaders,
+  pactmereSessionAuthHeaders,
 } from "./auth.js";
 export {
   MemoryCredentialStore,
   EnvCredentialStore,
   type CredentialStore,
-  type HavenCredential,
+  type PactmereCredential,
 } from "./credentials.js";
-export { HavenError, HavenApiError } from "./errors.js";
+export { PactmereError, PactmereApiError } from "./errors.js";
 export type * from "./types.js";

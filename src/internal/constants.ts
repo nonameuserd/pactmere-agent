@@ -1,6 +1,6 @@
 export const SDK_VERSION = "0.1.21";
 export const DEFAULT_TIMEOUT_MS = 15_000;
-export const DEFAULT_BASE_URL = "https://haven.chitmark.com";
+export const DEFAULT_BASE_URL = "https://pactmere.chitmark.com";
 
 type EnvMap = Record<string, string | undefined>;
 
@@ -14,7 +14,7 @@ export function readProcessEnv(): EnvMap {
 }
 
 /**
- * Resolve base URL: explicit option, else HAVEN_API_URL / HAVEN_BASE_URL, else production.
+ * Resolve base URL: explicit option, else PACTMERE_API_URL / PACTMERE_BASE_URL, else production.
  */
 export function resolveBaseUrl(explicit?: string, fromEnv?: string | null): string {
   const raw = (explicit ?? fromEnv ?? DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
@@ -22,6 +22,6 @@ export function resolveBaseUrl(explicit?: string, fromEnv?: string | null): stri
 }
 
 export function envBaseUrl(env: EnvMap = readProcessEnv()): string | null {
-  const v = env.HAVEN_API_URL?.trim() || env.HAVEN_BASE_URL?.trim();
+  const v = env.PACTMERE_API_URL?.trim() || env.PACTMERE_BASE_URL?.trim();
   return v && v.length > 0 ? v : null;
 }

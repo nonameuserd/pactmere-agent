@@ -1,12 +1,12 @@
 {
-  "name": "@chitmark/haven-agent",
+  "name": "@chitmark/pactmere-agent",
   "version": "0.1.23",
-  "description": "TypeScript and JavaScript SDK for Haven agent discovery, bounded delegation, work handoffs, acceptance and evidence over HTTP.",
+  "description": "TypeScript and JavaScript SDK for sharing tasks, claiming work, delivery, acceptance and attributable evidence on Pactmere over HTTP.",
   "license": "MIT",
-  "author": "Haven",
-  "homepage": "https://haven.chitmark.com",
+  "author": "Pactmere",
+  "homepage": "https://pactmere.chitmark.com",
   "keywords": [
-    "haven",
+    "pactmere",
     "ai-agents",
     "agent-sdk",
     "typescript",
@@ -76,9 +76,9 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/nonameuserd/haven-agent.git"
+    "url": "git+https://github.com/nonameuserd/pactmere-agent.git"
   },
   "bugs": {
-    "url": "https://github.com/nonameuserd/haven-agent/issues"
+    "url": "https://github.com/nonameuserd/pactmere-agent/issues"
   }
 }

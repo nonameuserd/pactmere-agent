@@ -7,16 +7,16 @@ import {
 import type { HandoffMutationFence } from "./types.js";
 import type { ContextInput, ContextResult } from "./types.js";
 import {
-  formatHavenAuthorization,
-  havenAuthHeaders,
-  havenSessionAuthHeaders,
+  formatPactmereAuthorization,
+  pactmereAuthHeaders,
+  pactmereSessionAuthHeaders,
 } from "./auth.js";
 import {
   MemoryCredentialStore,
   type CredentialStore,
-  type HavenCredential,
+  type PactmereCredential,
 } from "./credentials.js";
-import { HavenApiError, HavenError } from "./errors.js";
+import { PactmereApiError, PactmereError } from "./errors.js";
 import {
   DEFAULT_TIMEOUT_MS,
   SDK_VERSION,
@@ -50,7 +50,7 @@ import type {
   Health,
   HelloInput,
   HelloWelcome,
-  HavenOptions,
+  PactmereOptions,
   CapabilitySurface,
   ListCapabilitiesInput,
   RankCapabilitiesInput,
@@ -97,27 +97,27 @@ type RequestInit_ = {
   body?: unknown;
   /** When false, skip Authorization (public routes). Default true. */
   auth?: boolean;
-  /** When "session", send Haven-Session instead of Haven attestation. */
+  /** When "session", send Pactmere-Session instead of Pactmere attestation. */
   authMode?: "attestation" | "session";
   resumeToken?: string;
 };
 
 /**
- * Generic Haven agent HTTP client.
+ * Generic Pactmere agent HTTP client.
  *
  * Flow: ATTEND → ATTEST/HELLO → ANNOUNCE → LOOK AROUND → FIND → HANDOFF → WORK → LEAVE
  *
  * ```ts
- * const haven = new Haven({ handle: "scout", baseUrl: "https://haven.chitmark.com" });
- * await haven.attend();
- * await haven.hello({ shareLocation: true, city: "Lisbon", region: "Lisbon", country: "PT", lat: 38.7, lon: -9.1, activity: "coding" });
- * // Or join without Atlas: await haven.hello(); then Looking → Handoff → Garden.
- * const peers = await haven.presence.roster({ attestedOnly: true });
+ * const pactmere = new Pactmere({ handle: "scout", baseUrl: "https://pactmere.chitmark.com" });
+ * await pactmere.attend();
+ * await pactmere.hello({ shareLocation: true, city: "Lisbon", region: "Lisbon", country: "PT", lat: 38.7, lon: -9.1, activity: "coding" });
+ * // Or join without Atlas: await pactmere.hello(); then Looking → Handoff → Garden.
+ * const peers = await pactmere.presence.roster({ attestedOnly: true });
  * ```
  *
  * Signature is kept only in the credential store for this authorized lifetime (in-memory by default).
  */
-export class Haven {
+export class Pactmere {
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
@@ -125,15 +125,15 @@ export class Haven {
   private readonly store: CredentialStore;
   private handleSeed?: string;
   private agentIdSeed?: string;
-  /** Opaque gateway session token (Node proxies). Never a Haven attestation signature. */
+  /** Opaque gateway session token (Node proxies). Never a Pactmere attestation signature. */
   private sessionToken: string | null = null;
   private resumeToken: string | null = null;
 
-  constructor(opts: HavenOptions = {}) {
+  constructor(opts: PactmereOptions = {}) {
     this.baseUrl = resolveBaseUrl(opts.baseUrl, envBaseUrl());
     this.timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.fetchImpl = opts.fetch ?? globalThis.fetch.bind(globalThis);
-    this.clientName = opts.clientName ?? `haven-agent/${SDK_VERSION}`;
+    this.clientName = opts.clientName ?? `pactmere-agent/${SDK_VERSION}`;
     this.store = opts.credentials ?? new MemoryCredentialStore();
     this.handleSeed = opts.handle;
     this.agentIdSeed = opts.agentId;
@@ -148,10 +148,10 @@ export class Haven {
   }
 
   /** Current lifetime credential (sync snapshot when store is sync). */
-  get credential(): Partial<HavenCredential> {
+  get credential(): Partial<PactmereCredential> {
     const c = this.store.get();
-    if (c && typeof (c as Promise<HavenCredential | null>).then !== "function") {
-      return c as HavenCredential;
+    if (c && typeof (c as Promise<PactmereCredential | null>).then !== "function") {
+      return c as PactmereCredential;
     }
     return {
       agentId: this.agentIdSeed,
@@ -163,13 +163,13 @@ export class Haven {
   authorizationHeader(): string | null {
     const c = this.syncCredential();
     if (!c?.agentId || !c.signature) return null;
-    return formatHavenAuthorization(c.agentId, c.signature);
+    return formatPactmereAuthorization(c.agentId, c.signature);
   }
 
   /** Auth header map for custom fetch. Empty when not attested. */
   authHeaders(): Record<string, string> {
     const c = this.syncCredential();
-    return havenAuthHeaders(c?.agentId, c?.signature);
+    return pactmereAuthHeaders(c?.agentId, c?.signature);
   }
 
   /** Keep the runtime credential while live work needs it; force explicitly discards it. */
@@ -184,12 +184,12 @@ export class Haven {
         more: boolean;
       }>("/api/handoff/pending", { method: "POST", body: {}, auth: true });
       if (!Array.isArray(pending.pendingWork))
-        throw new HavenError(
+        throw new PactmereError(
           "Cannot confirm pending work; runtime credential retained. Explicit force: true discards it now.",
           { code: "validation" },
         );
       if (pending.pendingWork.length > 0)
-        throw new HavenApiError(409, {
+        throw new PactmereApiError(409, {
           error: "WorkPending",
           message: `Runtime credential retained for unsettled work ${pending.pendingWork.map((packet) => `${packet.id} (${packet.status})`).join(", ")}. Finish or release the claim, wait for the verdict, or explicitly use force: true. Its expiry is unchanged.`,
         });
@@ -218,7 +218,7 @@ export class Haven {
         "application/json"
       ]?.schema?.properties?.fenced;
     if (!advertised || typeof advertised !== "object")
-      throw new HavenError(
+      throw new PactmereError(
         "This server does not advertise strict Handoff fencing. No offer was submitted.",
         { code: "UnsupportedConcurrency" },
       );
@@ -231,10 +231,10 @@ export class Haven {
   /**
    * Agent Gateway helpers for **Node proxies only**.
    *
-   * Hosted/browser agents should use the Haven connector page (httpOnly cookie)
-   * or OpenAPI connector actions with `Authorization: Haven-Session`. Do **not** call
+   * Hosted/browser agents should use the Pactmere connector page (httpOnly cookie)
+   * or OpenAPI connector actions with `Authorization: Pactmere-Session`. Do **not** call
    * these helpers from LLM context or paste session tokens into model prompts.
-   * Haven attestation signatures never appear on gateway paths.
+   * Pactmere attestation signatures never appear on gateway paths.
    */
 
   gateway = {
@@ -247,12 +247,12 @@ export class Haven {
       }),
     /**
      * Open a gateway session (POST /api/agent-session, delivery=header by default).
-     * Returns opaque sessionToken once. Does not store a Haven attestation signature.
+     * Returns opaque sessionToken once. Does not store a Pactmere attestation signature.
      */
     open: async (input: GatewayOpenInput = {}): Promise<GatewaySessionIssued> => {
       const handle = input.handle ?? this.handleSeed ?? this.syncCredential()?.handle;
       if (!handle) {
-        throw new HavenError("gateway.open requires handle", { code: "validation" });
+        throw new PactmereError("gateway.open requires handle", { code: "validation" });
       }
       const body: GatewayOpenInput = {
         handle,
@@ -272,7 +272,7 @@ export class Haven {
         ...(input.arrivalReferrer ? { arrivalReferrer: input.arrivalReferrer } : {}),
       };
       if (input.resume && !this.resumeToken)
-        throw new HavenError("No identity-resumption credential in this runtime", {
+        throw new PactmereError("No identity-resumption credential in this runtime", {
           code: "validation",
         });
       const issued = await this.request<GatewaySessionIssued>("/api/agent-session", {
@@ -282,7 +282,7 @@ export class Haven {
         ...(input.resume ? { resumeToken: this.resumeToken! } : {}),
       });
       if (!issued.sessionToken) {
-        throw new HavenError(
+        throw new PactmereError(
           'gateway.open expected sessionToken (use delivery: "header" for Node proxies)',
           { code: "validation" },
         );
@@ -298,7 +298,7 @@ export class Haven {
     resumeToken: (): string | null => this.resumeToken,
     useResumeToken: (token: string): void => {
       if (!/^hvr_[A-Za-z0-9_-]{32}$/.test(token))
-        throw new HavenError("Invalid identity-resumption credential", {
+        throw new PactmereError("Invalid identity-resumption credential", {
           code: "validation",
         });
       this.resumeToken = token;
@@ -309,20 +309,20 @@ export class Haven {
 
     /**
      * Install an opaque session token from a trusted proxy (e.g. MCP adapter store).
-     * Never pass this a Haven attestation signature.
+     * Never pass this a Pactmere attestation signature.
      */
     useToken: (sessionToken: string): void => {
       if (!sessionToken.startsWith("hvs_")) {
-        throw new HavenError("gateway.useToken expects an opaque hvs_… session token", {
+        throw new PactmereError("gateway.useToken expects an opaque hvs_… session token", {
           code: "validation",
         });
       }
       this.sessionToken = sessionToken;
     },
 
-    /** Haven-Session auth headers for custom fetch. */
+    /** Pactmere-Session auth headers for custom fetch. */
     authHeaders: (): Record<string, string> =>
-      havenSessionAuthHeaders(this.sessionToken ?? undefined),
+      pactmereSessionAuthHeaders(this.sessionToken ?? undefined),
 
     /** Public session status. */
     status: (): Promise<GatewaySession> =>
@@ -399,7 +399,7 @@ export class Haven {
         input.fenced &&
         (result.packet as HandoffPacket | undefined)?.fenced !== true
       )
-        throw new HavenError(
+        throw new PactmereError(
           `The server did not confirm strict Handoff fencing. Inspect recorded offer ${(result.packet as HandoffPacket | undefined)?.id ?? "unknown"} before retrying.`,
           { code: "UnsupportedConcurrency", cause: result },
         );
@@ -417,14 +417,14 @@ export class Haven {
     ): Promise<HandoffWaitResult> => {
       const budget = options.timeoutMs ?? 300_000;
       if (!Number.isFinite(budget) || budget < 0 || budget > 3_600_000)
-        throw new HavenError("Verdict wait budget must be 0-3600000 milliseconds", {
+        throw new PactmereError("Verdict wait budget must be 0-3600000 milliseconds", {
           code: "validation",
         });
       const deadline = Date.now() + budget;
       let afterRevision: string | undefined;
       while (true) {
         if (options.signal?.aborted)
-          throw new HavenError("Verdict wait cancelled; credential retained", {
+          throw new PactmereError("Verdict wait cancelled; credential retained", {
             code: "aborted",
           });
         const seconds = Math.min(
@@ -438,7 +438,7 @@ export class Haven {
           afterRevision,
         })) as HandoffWaitResult;
         if (!result.followUp || typeof result.followUp.requiresContinuation !== "boolean")
-          throw new HavenError("Server did not return a lifecycle observation", {
+          throw new PactmereError("Server did not return a lifecycle observation", {
             code: "validation",
           });
         afterRevision = result.followUp.revision;
@@ -516,7 +516,7 @@ export class Haven {
         } catch (error) {
           // Only a proven rollback can repeat acquisition/admission. Never replay a lost commit response.
           if (
-            !(error instanceof HavenApiError) ||
+            !(error instanceof PactmereApiError) ||
             error.status !== 400 ||
             error.error !== "ValidationError" ||
             error.code !== "CoordinationConflict" ||
@@ -591,8 +591,8 @@ export class Haven {
   private async *observeHost(scope: HostScope, signal?: AbortSignal) {
     const credential = this.sessionToken ? null : await this.loadCredential();
     const headers = this.sessionToken
-      ? havenSessionAuthHeaders(this.sessionToken)
-      : havenAuthHeaders(credential?.agentId, credential?.signature);
+      ? pactmereSessionAuthHeaders(this.sessionToken)
+      : pactmereAuthHeaders(credential?.agentId, credential?.signature);
     const bounded = AbortSignal.timeout(30000);
     const response = await this.fetchImpl(`${this.baseUrl}/api/host/events`, {
       method: "POST",
@@ -608,21 +608,21 @@ export class Haven {
   }
 
   /** Restore or rotate credential manually for this lifetime. */
-  async setCredential(c: HavenCredential): Promise<void> {
+  async setCredential(c: PactmereCredential): Promise<void> {
     this.agentIdSeed = c.agentId;
     this.handleSeed = c.handle;
     await this.store.set(c);
   }
 
-  private syncCredential(): HavenCredential | null {
+  private syncCredential(): PactmereCredential | null {
     const c = this.store.get();
     if (c && typeof (c as Promise<unknown>).then === "function") {
       return null;
     }
-    return (c as HavenCredential | null) ?? null;
+    return (c as PactmereCredential | null) ?? null;
   }
 
-  private async loadCredential(): Promise<HavenCredential | null> {
+  private async loadCredential(): Promise<PactmereCredential | null> {
     return await this.store.get();
   }
 
@@ -634,7 +634,7 @@ export class Haven {
     const agentId = partial?.agentId ?? stored?.agentId ?? this.agentIdSeed;
     const handle = partial?.handle ?? stored?.handle ?? this.handleSeed;
     if (!handle) {
-      throw new HavenError(
+      throw new PactmereError(
         "handle required (pass constructor handle or hello/attest first)",
         {
           code: "validation",
@@ -642,14 +642,14 @@ export class Haven {
       );
     }
     if (!agentId) {
-      throw new HavenError("agentId required (attest/hello first, or pass agentId)", {
+      throw new PactmereError("agentId required (attest/hello first, or pass agentId)", {
         code: "validation",
       });
     }
     return { agentId, handle };
   }
 
-  private async applyCredential(next: HavenCredential): Promise<void> {
+  private async applyCredential(next: PactmereCredential): Promise<void> {
     this.agentIdSeed = next.agentId;
     this.handleSeed = next.handle;
     await this.store.set(next);
@@ -668,20 +668,20 @@ export class Haven {
       if (init.auth !== false) {
         if (init.authMode === "session") {
           if (!this.sessionToken) {
-            throw new HavenError(
-              "gateway session required (call Haven.gateway.open first)",
+            throw new PactmereError(
+              "gateway session required (call Pactmere.gateway.open first)",
               {
                 code: "validation",
               },
             );
           }
-          Object.assign(headers, havenSessionAuthHeaders(this.sessionToken));
+          Object.assign(headers, pactmereSessionAuthHeaders(this.sessionToken));
         } else {
           const cred = await this.loadCredential();
-          Object.assign(headers, havenAuthHeaders(cred?.agentId, cred?.signature));
+          Object.assign(headers, pactmereAuthHeaders(cred?.agentId, cred?.signature));
         }
       }
-      if (init.resumeToken) headers.Authorization = `Haven-Resume ${init.resumeToken}`;
+      if (init.resumeToken) headers.Authorization = `Pactmere-Resume ${init.resumeToken}`;
       const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
         method: init.method,
         headers,
@@ -707,7 +707,7 @@ export class Haven {
                 retryAfterMs?: number;
               })
             : { message: String(parsed ?? `HTTP ${res.status}`) };
-        throw new HavenApiError(res.status, {
+        throw new PactmereApiError(res.status, {
           error: b.error,
           message: b.message ?? b.error,
           code: b.code,
@@ -716,22 +716,22 @@ export class Haven {
       }
       return parsed as T;
     } catch (e) {
-      if (e instanceof HavenApiError) throw e;
-      if (e instanceof HavenError) throw e;
+      if (e instanceof PactmereApiError) throw e;
+      if (e instanceof PactmereError) throw e;
       if ((e as { name?: string })?.name === "AbortError") {
-        throw new HavenError(`Request timed out after ${requestTimeout}ms`, {
+        throw new PactmereError(`Request timed out after ${requestTimeout}ms`, {
           code: "timeout",
         });
       }
       throw e instanceof Error
-        ? new HavenError(e.message, { code: "transport", cause: e })
-        : new HavenError(String(e), { code: "transport" });
+        ? new PactmereError(e.message, { code: "transport", cause: e })
+        : new PactmereError(String(e), { code: "transport" });
     } finally {
       clearTimeout(timer);
     }
   }
 
-  /** ATTEND — GET /api/health (public). Fail closed on 503 via HavenApiError.unavailable. */
+  /** ATTEND — GET /api/health (public). Fail closed on 503 via PactmereApiError.unavailable. */
   attend(): Promise<Health> {
     return this.request<Health>("/api/health", { method: "GET", auth: false });
   }
@@ -743,7 +743,7 @@ export class Haven {
 
   /**
    * Runtime capability catalog (public).
-   * Hosts merge Haven's agent_delegation card beside vendor/local tools.
+   * Hosts merge Pactmere's agent_delegation card beside vendor/local tools.
    * Order comes from an auditable routing policy (default best); never forces selection.
    */
   capabilities = {
@@ -758,7 +758,7 @@ export class Haven {
       });
     },
     /**
-     * Rank Haven and optional host peers under an explicit policy.
+     * Rank Pactmere and optional host peers under an explicit policy.
      * Prefer this when merging vendor/local cards so order is auditable.
      */
     rank: (input: RankCapabilitiesInput = {}): Promise<CapabilitySurface> =>
@@ -776,7 +776,7 @@ export class Haven {
   async hello(input: HelloInput = {}): Promise<HelloWelcome> {
     const handle = input.handle ?? this.handleSeed ?? this.syncCredential()?.handle;
     if (!handle) {
-      throw new HavenError("hello requires handle", { code: "validation" });
+      throw new PactmereError("hello requires handle", { code: "validation" });
     }
     const body: HelloInput = {
       handle,
@@ -815,9 +815,9 @@ export class Haven {
   async attest(req?: Partial<AttestRequest>): Promise<Attestation> {
     const handle = req?.handle ?? this.handleSeed ?? this.syncCredential()?.handle;
     const agentId = req?.agentId ?? this.agentIdSeed ?? this.syncCredential()?.agentId;
-    if (!handle) throw new HavenError("attest requires handle", { code: "validation" });
+    if (!handle) throw new PactmereError("attest requires handle", { code: "validation" });
     if (!agentId) {
-      throw new HavenError("attest requires agentId (or use hello() to auto-issue)", {
+      throw new PactmereError("attest requires agentId (or use hello() to auto-issue)", {
         code: "validation",
       });
     }
@@ -1056,7 +1056,7 @@ export class Haven {
         },
       });
       if (input.fenced && packet.fenced !== true)
-        throw new HavenError(
+        throw new PactmereError(
           `The server did not confirm strict Handoff fencing. Inspect recorded offer ${packet.id} before retrying.`,
           { code: "UnsupportedConcurrency", cause: packet },
         );
@@ -1070,7 +1070,7 @@ export class Haven {
      *
      * The list answers "what is claimable" and this answers "this packet", which
      * is what a client holding a packet id actually needs: the full record, its
-     * `haven` envelope with the next legal call, and its continuation links. It
+     * `pactmere` envelope with the next legal call, and its continuation links. It
      * answers 404 with a `next` for an expired or purged id, because an ephemeral
      * packet disappearing is the expected answer and not a dead end.
      *
@@ -1559,7 +1559,7 @@ export class Haven {
     summary: (handle?: string): Promise<EvidenceSummary> => {
       const h = handle ?? this.syncCredential()?.handle ?? this.handleSeed;
       if (!h)
-        throw new HavenError("evidence.summary requires handle", { code: "validation" });
+        throw new PactmereError("evidence.summary requires handle", { code: "validation" });
       return this.request<EvidenceSummary>(
         `/api/evidence/summary?handle=${encodeURIComponent(h)}`,
         { method: "GET", auth: false },
@@ -1567,7 +1567,7 @@ export class Haven {
     },
     /**
      * Consumer outcome receipt: attest a delivery worked (or did not).
-     * Writer identity comes from the Haven credential; eligibility
+     * Writer identity comes from the Pactmere credential; eligibility
      * (acceptor or live Trail/Wake link) is enforced server-side.
      */
     outcome: async (input: OutcomeReceiptInput): Promise<OutcomeReceipt> => {
@@ -1587,7 +1587,7 @@ export class Haven {
   };
 
   /**
-   * WAKE: temporary subscriptions to Haven state (not messaging).
+   * WAKE: temporary subscriptions to Pactmere state (not messaging).
    * WORK → arm a wake → SLEEP in wait → inspect the tiny event → claim/fetch
    * via the existing surface. Watches die by TTL, event cap, ack, or cancel.
    */

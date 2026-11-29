@@ -12,7 +12,7 @@ import {
   type HostInvocation,
 } from "../src/host.js";
 import { readHostEvents, type HostEvent, type HostReceipt } from "../src/events.js";
-// Process tests use a controlled lifecycle server; production uses Haven.host.lifecycle.
+// Process tests use a controlled lifecycle server; production uses Pactmere.host.lifecycle.
 function runAgentHost(
   options: Omit<HostOptions, "transport"> & {
     transport: Omit<HostOptions["transport"], "lifecycle">;
@@ -70,7 +70,7 @@ const budget = (): HostBudget => ({
   maxRestarts: 1,
 });
 const journal = async () =>
-  new FileHostJournal(join(await mkdtemp(join(tmpdir(), "haven-host-")), "run.json"));
+  new FileHostJournal(join(await mkdtemp(join(tmpdir(), "pactmere-host-")), "run.json"));
 
 describe("bounded independent agent hosts", () => {
   it("deduplicates observations, reserves spend before invoking, and stops ping-pong at its turn budget", async () => {

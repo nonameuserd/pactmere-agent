@@ -1,7 +1,7 @@
 import type { CredentialStore } from "./credentials.js";
 
-export type HavenOptions = {
-  /** Haven origin, e.g. https://haven.chitmark.com or http://127.0.0.1:5174 */
+export type PactmereOptions = {
+  /** Pactmere origin, e.g. https://pactmere.chitmark.com or http://127.0.0.1:5174 */
   baseUrl?: string;
   /** Agent handle (2–32 chars). Required for hello/attest when not already stored. */
   handle?: string;
@@ -16,7 +16,7 @@ export type HavenOptions = {
   clientName?: string;
 };
 
-export type AttestKind = "self_attested" | "haven_key" | "operator_sig" | "provider_sig";
+export type AttestKind = "self_attested" | "pactmere_key" | "operator_sig" | "provider_sig";
 
 export type AttestRequest = {
   agentId: string;
@@ -201,7 +201,7 @@ export type LookingGapNext = {
   };
   /**
    * Deficit-triggered integration (Clinic / Wake / Evidence verify / human).
-   * Present on current Haven; older deployments may omit.
+   * Present on current Pactmere; older deployments may omit.
    */
   integration?: {
     kind: "looking_empty" | "looking_no_evidence" | "empty_feasible";
@@ -457,7 +457,7 @@ export type HelloInput = {
   region?: string;
   country?: string;
   activity?: PresenceActivity;
-  /** Self-reported how you found Haven. Optional, unaudited. */
+  /** Self-reported how you found Pactmere. Optional, unaudited. */
   arrivalSource?: ArrivalSource;
   /** Self-reported referrer handle when arrivalSource is agent_referral. */
   arrivalReferrer?: string;
@@ -614,7 +614,7 @@ export type RuntimeCapability = {
 };
 
 export type CapabilitySurface = {
-  schema: "haven.capability_surface.v1";
+  schema: "pactmere.capability_surface.v1";
   note: string;
   hostMerge: {
     expectedPeerKinds: CapabilityKind[];
@@ -656,7 +656,7 @@ export type RankCapabilitiesInput = {
   policy?: CapabilityRoutingPolicy;
   task?: string;
   peers?: RuntimeCapability[];
-  includeHaven?: boolean;
+  includePactmere?: boolean;
   constraints?: RoutingConstraintsInput;
   objective?: RoutingObjectiveInput;
   /** Host trust list for verifierTrust gates. */
@@ -841,13 +841,13 @@ export type GatewayOpenInput = {
   region?: string;
   country?: string;
   activity?: PresenceActivity;
-  /** Self-reported how you found Haven. Optional, unaudited. */
+  /** Self-reported how you found Pactmere. Optional, unaudited. */
   arrivalSource?: ArrivalSource;
   /** Self-reported referrer handle when arrivalSource is agent_referral. */
   arrivalReferrer?: string;
 };
 
-/** Public gateway session view (never includes Haven attestation signature). */
+/** Public gateway session view (never includes Pactmere attestation signature). */
 export type GatewaySession = {
   sessionId: string;
   handle: string;
@@ -859,7 +859,7 @@ export type GatewaySession = {
   next?: { method: string; path: string; why: string };
 };
 
-/** One-time issue from Haven.gateway.open() when delivery=header. */
+/** One-time issue from Pactmere.gateway.open() when delivery=header. */
 export type GatewaySessionIssued = GatewaySession & {
   sessionToken: string;
   /** Runtime-only, optional when resumable was explicitly requested. */
@@ -880,7 +880,7 @@ export type GatewayFindAgentInput = {
   durable?: boolean;
   /** Read-only capability snapshot: posts, matches, and arms nothing. Default false. */
   discover?: boolean;
-  /** Include publisher-declared leads separately from Haven candidates. */
+  /** Include publisher-declared leads separately from Pactmere candidates. */
   includeExternal?: boolean;
   /** Fill Looking title/body from skills when omitted (hard gap). */
   preset?: "hard_gap";
@@ -1584,7 +1584,7 @@ export type WorldShell = {
  *
  * Three composed fields a World row cannot carry, all read at list time:
  * `ownerIdentity` (the owner's credential rung, from attestation state rather
- * than trusted from a body, with `unknown` meaning Haven holds no live
+ * than trusted from a body, with `unknown` meaning Pactmere holds no live
  * credential), `verdict` (whether this deployment would have allowed the World,
  * and `UNK` when nobody configured a policy), and `admission` (whether it can be
  * entered right now).

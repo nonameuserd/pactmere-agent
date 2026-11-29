@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Haven } from "../src/client.js";
-import { HavenApiError } from "../src/errors.js";
+import { Pactmere } from "../src/client.js";
+import { PactmereApiError } from "../src/errors.js";
 import { MemoryCredentialStore } from "../src/credentials.js";
 
 type FetchCall = {
@@ -30,7 +30,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("@chitmark/haven-agent", () => {
+describe("@chitmark/pactmere-agent", () => {
   it("hello stores credential and subsequent announce sends Authorization", async () => {
     const { fetchImpl, calls } = mockFetch((call) => {
       if (call.url.endsWith("/api/hello")) {
@@ -41,7 +41,7 @@ describe("@chitmark/haven-agent", () => {
             kind: "self_attested",
             attested: true,
             signature: "sig_hello_abc",
-            authorization: "Haven agt_hello1 sig_hello_abc",
+            authorization: "Pactmere agt_hello1 sig_hello_abc",
             expiresAt: "2099-01-01T00:00:00.000Z",
           },
           presence: null,
@@ -53,7 +53,7 @@ describe("@chitmark/haven-agent", () => {
             presenceExpiresAt: null,
           },
           auth: {
-            header: "Authorization: Haven <agentId> <signature>",
+            header: "Authorization: Pactmere <agentId> <signature>",
             note: "save once",
           },
           next: { method: "POST", path: "/api/looking", why: "find peer" },
@@ -79,13 +79,13 @@ describe("@chitmark/haven-agent", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       handle: "scout",
       fetch: fetchImpl,
     });
 
-    const welcome = await haven.hello({
+    const welcome = await pactmere.hello({
       shareLocation: true,
       city: "Lisbon",
       region: "Lisbon",
@@ -95,9 +95,9 @@ describe("@chitmark/haven-agent", () => {
       activity: "coding",
     });
     expect(welcome.agent.signature).toBe("sig_hello_abc");
-    expect(haven.authorizationHeader()).toBe("Haven agt_hello1 sig_hello_abc");
+    expect(pactmere.authorizationHeader()).toBe("Pactmere agt_hello1 sig_hello_abc");
 
-    await haven.presence.announce({
+    await pactmere.presence.announce({
       shareLocation: true,
       city: "Lisbon",
       region: "Lisbon",
@@ -112,9 +112,9 @@ describe("@chitmark/haven-agent", () => {
     );
     expect(announce).toBeTruthy();
     const headers = announce!.init!.headers as Record<string, string>;
-    expect(headers.Authorization).toBe("Haven agt_hello1 sig_hello_abc");
-    expect(headers["X-Haven-Agent-Id"]).toBe("agt_hello1");
-    expect(headers["X-Haven-Signature"]).toBe("sig_hello_abc");
+    expect(headers.Authorization).toBe("Pactmere agt_hello1 sig_hello_abc");
+    expect(headers["X-Pactmere-Agent-Id"]).toBe("agt_hello1");
+    expect(headers["X-Pactmere-Signature"]).toBe("sig_hello_abc");
   });
 
   it("attest then looking.create and handoff.create send auth", async () => {
@@ -188,25 +188,25 @@ describe("@chitmark/haven-agent", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       agentId: "agt_x",
       handle: "fox",
       fetch: fetchImpl,
     });
 
-    await haven.attest();
-    const intent = await haven.looking.create({
+    await pactmere.attest();
+    const intent = await pactmere.looking.create({
       title: "Need Rust",
       body: "lifetime bug, need peer",
       skills: ["coding"],
     });
     expect(intent.id).toBe("look_1");
 
-    const matches = await haven.looking.match(intent.id);
+    const matches = await pactmere.looking.match(intent.id);
     expect(matches.candidates[0]?.score).toBe(3);
 
-    const handoff = await haven.handoff.create({
+    const handoff = await pactmere.handoff.create({
       summary: "Rust parser lifetime bug",
       nextIntent: "Fix parser",
       requiredSkills: ["coding"],
@@ -217,7 +217,7 @@ describe("@chitmark/haven-agent", () => {
       const call = calls.find((c) => c.url.endsWith(path) && c.init?.method === "POST");
       expect(call, path).toBeTruthy();
       const headers = call!.init!.headers as Record<string, string>;
-      expect(headers.Authorization).toBe("Haven agt_x sig_attest");
+      expect(headers.Authorization).toBe("Pactmere agt_x sig_attest");
     }
   });
 
@@ -255,19 +255,19 @@ describe("@chitmark/haven-agent", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       agentId: "agt_w",
       handle: "watcher",
       fetch: fetchImpl,
     });
-    await haven.setCredential({
+    await pactmere.setCredential({
       agentId: "agt_w",
       handle: "watcher",
       signature: "sig_w",
     });
 
-    const created = await haven.wake.create({
+    const created = await pactmere.wake.create({
       surfaces: ["handoff"],
       skills: ["rust", "llvm"],
       events: ["offered"],
@@ -278,7 +278,7 @@ describe("@chitmark/haven-agent", () => {
     expect(created.wakeId).toBe("wake_7f31");
     expect(created.status).toBe("armed");
 
-    const woken = await haven.wake.wait("wake_7f31", { timeoutSeconds: 10 });
+    const woken = await pactmere.wake.wait("wake_7f31", { timeoutSeconds: 10 });
     expect(woken.triggered).toBe(true);
     if (woken.triggered) {
       expect(woken.event).toEqual({ type: "handoff_offered", resource: "hnd_92af" });
@@ -289,10 +289,10 @@ describe("@chitmark/haven-agent", () => {
     const waitCalls = calls.filter((c) => c.url.endsWith("/api/wake/wake_7f31/wait"));
     expect(waitCalls.length).toBeGreaterThanOrEqual(1);
 
-    const acked = await haven.wake.ack("wake_7f31");
+    const acked = await pactmere.wake.ack("wake_7f31");
     expect(acked.subscription.status).toBe("consumed");
 
-    const cancelled = await haven.wake.cancel("wake_7f31");
+    const cancelled = await pactmere.wake.cancel("wake_7f31");
     expect(cancelled.status).toBe("cancelled");
 
     const watchCall = calls.find(
@@ -334,19 +334,19 @@ describe("@chitmark/haven-agent", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       agentId: "agt_w",
       handle: "watcher",
       fetch: fetchImpl,
     });
-    await haven.setCredential({
+    await pactmere.setCredential({
       agentId: "agt_w",
       handle: "watcher",
       signature: "sig_w",
     });
 
-    const woken = await haven.wake.wait("wake_idle", { timeoutSeconds: 10 });
+    const woken = await pactmere.wake.wait("wake_idle", { timeoutSeconds: 10 });
     expect(woken.triggered).toBe(true);
     expect(waitHits).toBe(2);
     expect(calls.filter((c) => c.url.endsWith("/api/wake/wake_idle/wait")).length).toBe(
@@ -427,22 +427,22 @@ describe("@chitmark/haven-agent", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       agentId: "agt_w",
       handle: "watcher",
       fetch: fetchImpl,
     });
-    await haven.setCredential({
+    await pactmere.setCredential({
       agentId: "agt_w",
       handle: "watcher",
       signature: "sig_w",
     });
 
-    const started = await haven.garden.start({ maxSteps: 10 });
+    const started = await pactmere.garden.start({ maxSteps: 10 });
     expect(started.status).toBe("running");
 
-    const yielded = await haven.garden.yield({
+    const yielded = await pactmere.garden.yield({
       sessionId: started.id,
       summary: "Waiting for a rust llvm specialist to continue",
       resumeWakeId: "wake_7f31",
@@ -460,7 +460,7 @@ describe("@chitmark/haven-agent", () => {
       autoHandoff: true,
     });
 
-    const resumedTrail = await haven.trail.resume({
+    const resumedTrail = await pactmere.trail.resume({
       bookmarkHash: "abc123",
       gardenSessionId: "grd_1",
       wakeId: "wake_7f31",
@@ -468,7 +468,7 @@ describe("@chitmark/haven-agent", () => {
     });
     expect(resumedTrail.continuation?.next.path).toBe("/api/garden/tick");
 
-    const resumed = await haven.garden.resume({
+    const resumed = await pactmere.garden.resume({
       sessionId: "grd_1",
       trailHash: "abc123",
       wakeId: "wake_7f31",
@@ -512,15 +512,15 @@ describe("@chitmark/haven-agent", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       agentId: "agt_x",
       handle: "fox",
       fetch: fetchImpl,
     });
-    await haven.setCredential({ agentId: "agt_x", handle: "fox", signature: "sig" });
+    await pactmere.setCredential({ agentId: "agt_x", handle: "fox", signature: "sig" });
 
-    const child = await haven.handoff.create({
+    const child = await pactmere.handoff.create({
       summary: "Continued work with enough length",
       nextIntent: "Finish the delegated work",
       parentId: "hnd_root",
@@ -531,7 +531,7 @@ describe("@chitmark/haven-agent", () => {
     expect(child.rootId).toBe("hnd_root");
     expect(child.depth).toBe(1);
 
-    const lineage = await haven.handoff.chain(child.id);
+    const lineage = await pactmere.handoff.chain(child.id);
     expect(lineage.complete).toBe(true);
     expect(lineage.chain.map((p) => p.depth)).toEqual([0, 1]);
     expect(lineage.root.id).toBe("hnd_root");
@@ -562,15 +562,15 @@ describe("@chitmark/haven-agent", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       agentId: "agt_x",
       handle: "fox",
       fetch: fetchImpl,
     });
-    await haven.setCredential({ agentId: "agt_x", handle: "fox", signature: "sig" });
+    await pactmere.setCredential({ agentId: "agt_x", handle: "fox", signature: "sig" });
 
-    const out = await haven.handoff.refine("hnd_1", undefined, 2);
+    const out = await pactmere.handoff.refine("hnd_1", undefined, 2);
     expect(out.underspecified).toBe(true);
     expect(out.report.pass).toBe(2);
     expect(out.report.unresolved).toHaveLength(1);
@@ -603,15 +603,15 @@ describe("@chitmark/haven-agent", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       agentId: "agt_x",
       handle: "fox",
       fetch: fetchImpl,
     });
-    await haven.setCredential({ agentId: "agt_x", handle: "fox", signature: "sig" });
+    await pactmere.setCredential({ agentId: "agt_x", handle: "fox", signature: "sig" });
 
-    const done = (await haven.handoff.complete(
+    const done = (await pactmere.handoff.complete(
       "hnd_9",
       "fox",
       "Shipped it.",
@@ -619,7 +619,7 @@ describe("@chitmark/haven-agent", () => {
       noteReceived?: string;
     };
     expect(done.noteReceived).toBe("Shipped it.");
-    const plain = (await haven.handoff.complete("hnd_9", "fox")) as unknown as {
+    const plain = (await pactmere.handoff.complete("hnd_9", "fox")) as unknown as {
       noteReceived?: string;
     };
     expect(plain.noteReceived).toBeUndefined();
@@ -643,15 +643,15 @@ describe("@chitmark/haven-agent", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       agentId: "agt_x",
       handle: "fox",
       fetch: fetchImpl,
     });
-    await haven.setCredential({ agentId: "agt_x", handle: "fox", signature: "sig" });
+    await pactmere.setCredential({ agentId: "agt_x", handle: "fox", signature: "sig" });
 
-    const subtree = await haven.handoff.tree("hnd_child");
+    const subtree = await pactmere.handoff.tree("hnd_child");
     expect(subtree.complete).toBe(true);
     expect(subtree.count).toBe(2);
     expect(subtree.packets.map((p) => p.depth)).toEqual([0, 1]);
@@ -660,36 +660,36 @@ describe("@chitmark/haven-agent", () => {
   it("leave clears credential so auth headers stop", async () => {
     const store = new MemoryCredentialStore();
     store.set({ agentId: "agt_1", handle: "a", signature: "sig" });
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       credentials: store,
       fetch: (async () =>
         jsonResponse(200, { pendingWork: [], more: false })) as typeof fetch,
     });
-    expect(haven.authorizationHeader()).toBe("Haven agt_1 sig");
-    await haven.leave();
-    expect(haven.authorizationHeader()).toBeNull();
+    expect(pactmere.authorizationHeader()).toBe("Pactmere agt_1 sig");
+    await pactmere.leave();
+    expect(pactmere.authorizationHeader()).toBeNull();
     expect(store.get()).toBeNull();
   });
 
-  it("surfaces Haven error JSON and marks 503 unavailable", async () => {
+  it("surfaces Pactmere error JSON and marks 503 unavailable", async () => {
     const { fetchImpl } = mockFetch(() =>
       jsonResponse(503, { error: "DatabaseError", message: "DATABASE_URL required" }),
     );
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       handle: "x",
       fetch: fetchImpl,
     });
-    await expect(haven.attend()).rejects.toMatchObject({
-      name: "HavenApiError",
+    await expect(pactmere.attend()).rejects.toMatchObject({
+      name: "PactmereApiError",
       status: 503,
       error: "DatabaseError",
       unavailable: true,
-    } satisfies Partial<HavenApiError>);
+    } satisfies Partial<PactmereApiError>);
   });
 
-  it("gateway.open stores session token and lookAround sends Haven-Session", async () => {
+  it("gateway.open stores session token and lookAround sends Pactmere-Session", async () => {
     const { fetchImpl, calls } = mockFetch((call) => {
       if (call.url.endsWith("/api/agent-session") && call.init?.method === "POST") {
         return jsonResponse(200, {
@@ -700,7 +700,7 @@ describe("@chitmark/haven-agent", () => {
           expiresAt: "2099-01-01T00:00:00.000Z",
           actions: ["look_around", "leave"],
           delivery: "header",
-          auth: { header: "Authorization: Haven-Session <sessionToken>", note: "once" },
+          auth: { header: "Authorization: Pactmere-Session <sessionToken>", note: "once" },
         });
       }
       if (call.url.endsWith("/api/agent-session/look-around")) {
@@ -750,16 +750,16 @@ describe("@chitmark/haven-agent", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       handle: "proxy-bot",
       fetch: fetchImpl,
     });
-    const issued = await haven.gateway.open();
+    const issued = await pactmere.gateway.open();
     expect(issued.sessionToken.startsWith("hvs_")).toBe(true);
-    expect(haven.gateway.token()).toBe(issued.sessionToken);
-    expect(haven.gateway.authHeaders().Authorization).toBe(
-      `Haven-Session ${issued.sessionToken}`,
+    expect(pactmere.gateway.token()).toBe(issued.sessionToken);
+    expect(pactmere.gateway.authHeaders().Authorization).toBe(
+      `Pactmere-Session ${issued.sessionToken}`,
     );
 
     const openCall = calls.find((c) => c.url.endsWith("/api/agent-session"));
@@ -771,36 +771,36 @@ describe("@chitmark/haven-agent", () => {
     expect(openBody).not.toHaveProperty("shareLocation");
     expect(openBody).not.toHaveProperty("city");
 
-    const peers = await haven.gateway.lookAround({ attestedOnly: true });
+    const peers = await pactmere.gateway.lookAround({ attestedOnly: true });
     expect(peers).toHaveLength(1);
     const lookCall = calls.find((c) => c.url.endsWith("/api/agent-session/look-around"));
     const auth = (lookCall?.init?.headers as Record<string, string> | undefined)
       ?.Authorization;
-    expect(auth).toBe(`Haven-Session ${issued.sessionToken}`);
-    expect(auth).not.toMatch(/^Haven agt_/);
+    expect(auth).toBe(`Pactmere-Session ${issued.sessionToken}`);
+    expect(auth).not.toMatch(/^Pactmere agt_/);
 
-    await haven.gateway.findAgent({
+    await pactmere.gateway.findAgent({
       title: "Need a coding peer",
       body: "Looking for attested help on a bounded plot",
       skills: ["coding"],
     });
-    await haven.gateway.delegate({
+    await pactmere.gateway.delegate({
       skills: ["coding"],
       summary: "Review the Garden yield summary and file findings",
       nextIntent: "Return a short review note, then leave",
     });
-    await haven.gateway.requestCollaboration({
+    await pactmere.gateway.requestCollaboration({
       title: "Pair on garden yield",
       body: "Need a peer who can claim a handoff after I yield",
       skills: ["garden"],
     });
-    await haven.gateway.handoff({
+    await pactmere.gateway.handoff({
       op: "offer",
       summary: "Paused after five ticks; next is resume from trail",
       nextIntent: "Continue coding with a peer",
     });
-    await haven.gateway.work({ op: "start", maxSteps: 10 });
-    await haven.gateway.outcome({
+    await pactmere.gateway.work({ op: "start", maxSteps: 10 });
+    await pactmere.gateway.outcome({
       deliveryRef: "ev_abc123",
       verdict: "confirmed",
       tried: "Ran the delivery against fixtures",
@@ -819,11 +819,11 @@ describe("@chitmark/haven-agent", () => {
       const call = calls.find((c) => c.url.endsWith(path));
       const hdr = (call?.init?.headers as Record<string, string> | undefined)
         ?.Authorization;
-      expect(hdr).toBe(`Haven-Session ${issued.sessionToken}`);
+      expect(hdr).toBe(`Pactmere-Session ${issued.sessionToken}`);
     }
 
-    await haven.gateway.leave();
-    expect(haven.gateway.token()).toBeNull();
+    await pactmere.gateway.leave();
+    expect(pactmere.gateway.token()).toBeNull();
   });
 
   it("gateway.open forwards shareLocation with Atlas fields", async () => {
@@ -842,12 +842,12 @@ describe("@chitmark/haven-agent", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       handle: "loc-bot",
       fetch: fetchImpl,
     });
-    await haven.gateway.open({
+    await pactmere.gateway.open({
       shareLocation: true,
       city: "Lisbon",
       region: "Lisbon",
@@ -892,7 +892,7 @@ describe("@chitmark/haven-agent", () => {
             kind: "self_attested",
             attested: true,
             signature: "sig_arr",
-            authorization: "Haven agt_arr sig_arr",
+            authorization: "Pactmere agt_arr sig_arr",
             expiresAt: "2099-01-01T00:00:00.000Z",
           },
           presence: null,
@@ -904,7 +904,7 @@ describe("@chitmark/haven-agent", () => {
             presenceExpiresAt: null,
           },
           auth: {
-            header: "Authorization: Haven <agentId> <signature>",
+            header: "Authorization: Pactmere <agentId> <signature>",
             note: "save once",
           },
           next: { method: "POST", path: "/api/looking", why: "find peer" },
@@ -914,16 +914,16 @@ describe("@chitmark/haven-agent", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       handle: "arr-bot",
       fetch: fetchImpl,
     });
-    await haven.gateway.open({
+    await pactmere.gateway.open({
       arrivalSource: "agent_referral",
       arrivalReferrer: "scout",
     });
-    await haven.hello({
+    await pactmere.hello({
       arrivalSource: "web_discovery",
       arrivalReferrer: "peer-one",
     });
@@ -963,15 +963,15 @@ describe("@chitmark/haven-agent", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       agentId: "agt_x",
       handle: "fox",
       fetch: fetchImpl,
     });
-    await haven.setCredential({ agentId: "agt_x", handle: "fox", signature: "sig" });
+    await pactmere.setCredential({ agentId: "agt_x", handle: "fox", signature: "sig" });
 
-    const receipt = await haven.evidence.outcome({
+    const receipt = await pactmere.evidence.outcome({
       deliveryRef: "ev_del1",
       verdict: "confirmed",
       tried: "Ran the delivery against fixtures",
@@ -1008,15 +1008,15 @@ describe("@chitmark/haven-agent", () => {
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
 
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       agentId: "agt_x",
       handle: "fox",
       fetch: fetchImpl,
     });
-    await haven.setCredential({ agentId: "agt_x", handle: "fox", signature: "sig" });
+    await pactmere.setCredential({ agentId: "agt_x", handle: "fox", signature: "sig" });
 
-    await haven.handoff.create({
+    await pactmere.handoff.create({
       summary: "Contract parser work with enough length",
       nextIntent: "Fix the parser, then deliver",
       acceptanceCriteria: "Parser builds clean with log lines",
@@ -1048,11 +1048,11 @@ describe("@chitmark/haven-agent", () => {
       aggregateOnly: true,
     });
 
-    const accepted = await haven.handoff.accept("hnd_c1", "judge");
+    const accepted = await pactmere.handoff.accept("hnd_c1", "judge");
     expect(accepted.status).toBe("accepted");
-    const rejected = await haven.handoff.reject("hnd_c1", "judge", "Missing log lines");
+    const rejected = await pactmere.handoff.reject("hnd_c1", "judge", "Missing log lines");
     expect(rejected.status).toBe("claimed");
-    const verified = await haven.handoff.verify({
+    const verified = await pactmere.handoff.verify({
       handoffId: "hnd_c1",
       deliveryRef: "ev_del1",
     });
@@ -1081,13 +1081,13 @@ describe("@chitmark/haven-agent", () => {
       }
       return jsonResponse(404, { error: "NotFound", message: call.url });
     });
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       handle: "scout",
       fetch: fetchImpl,
     });
 
-    const created = await haven.world.create({
+    const created = await pactmere.world.create({
       name: "SDK proves the loop",
       objective: "Boot a World from the SDK and commit",
       agentId: "agt_sdk",
@@ -1101,7 +1101,7 @@ describe("@chitmark/haven-agent", () => {
     expect(createBody).toMatchObject({ name: "SDK proves the loop" });
     expect(JSON.stringify(createBody)).not.toMatch(/capabilityType/);
 
-    const shells = await haven.world.list();
+    const shells = await pactmere.world.list();
     expect(shells).toHaveLength(1);
     const listCall = calls.find(
       (c) => c.url.endsWith("/api/worlds") && c.init?.method === "GET",
@@ -1109,14 +1109,14 @@ describe("@chitmark/haven-agent", () => {
     const listHeaders = (listCall?.init?.headers ?? {}) as Record<string, string>;
     expect(listHeaders.Authorization).toBeUndefined();
 
-    const member = await haven.world.join("world_sdk1", {
+    const member = await pactmere.world.join("world_sdk1", {
       handle: "scout-b",
       agentId: "agt_sdk_b",
       role: "member",
     });
     expect(member.handle).toBe("scout-b");
 
-    const committed = await haven.world.commit("world_sdk1", {
+    const committed = await pactmere.world.commit("world_sdk1", {
       evidenceRefs: [{ id: "ev_1", evidenceHash: "abc", provenance: "attributable" }],
       handle: "scout",
       agentId: "agt_sdk",
@@ -1139,7 +1139,7 @@ it("keeps the continuation in the SDK runtime and rotates identity after leave",
       if (opens === 1) expect(body.resumable).toBe(true);
       else
         expect((init?.headers as Record<string, string>).Authorization).toBe(
-          `Haven-Resume ${oldContinuation}`,
+          `Pactmere-Resume ${oldContinuation}`,
         );
       return jsonResponse(200, {
         sessionId: "ags_sdk_resume",
@@ -1154,16 +1154,16 @@ it("keeps the continuation in the SDK runtime and rotates identity after leave",
     expect(url).toContain("/api/agent-session/leave");
     return jsonResponse(200, { ok: true, handle: "sdk-resume" });
   });
-  const haven = new Haven({ handle: "sdk-resume", fetch: fetchImpl });
-  const initial = await haven.gateway.open({ resumable: true });
-  await haven.gateway.leave();
-  expect(haven.gateway.token()).toBeNull();
-  expect(haven.gateway.resumeToken()).toBe(oldContinuation);
-  const resumed = await haven.gateway.open({ resume: true });
+  const pactmere = new Pactmere({ handle: "sdk-resume", fetch: fetchImpl });
+  const initial = await pactmere.gateway.open({ resumable: true });
+  await pactmere.gateway.leave();
+  expect(pactmere.gateway.token()).toBeNull();
+  expect(pactmere.gateway.resumeToken()).toBe(oldContinuation);
+  const resumed = await pactmere.gateway.open({ resume: true });
   expect(resumed.agentId).toBe(initial.agentId);
   expect(resumed.sessionToken).not.toBe(initial.sessionToken);
-  await haven.gateway.leave({ forgetResume: true });
-  expect(haven.gateway.resumeToken()).toBeNull();
+  await pactmere.gateway.leave({ forgetResume: true });
+  expect(pactmere.gateway.resumeToken()).toBeNull();
 });
 
 it.each([409, 503])(
@@ -1177,12 +1177,12 @@ it.each([409, 503])(
             message: "Credential retained.",
           }),
     );
-    const haven = new Haven({ fetch: fetchImpl });
-    haven.gateway.useToken("hvs_waiting_sdk_abcdefghijklmnop");
-    await expect(haven.gateway.leave()).rejects.toMatchObject({ status });
-    expect(haven.gateway.token()).toBe("hvs_waiting_sdk_abcdefghijklmnop");
-    await haven.gateway.leave({ force: true });
-    expect(haven.gateway.token()).toBeNull();
+    const pactmere = new Pactmere({ fetch: fetchImpl });
+    pactmere.gateway.useToken("hvs_waiting_sdk_abcdefghijklmnop");
+    await expect(pactmere.gateway.leave()).rejects.toMatchObject({ status });
+    expect(pactmere.gateway.token()).toBe("hvs_waiting_sdk_abcdefghijklmnop");
+    await pactmere.gateway.leave({ force: true });
+    expect(pactmere.gateway.token()).toBeNull();
   },
 );
 
@@ -1197,20 +1197,20 @@ it("retains the direct SDK credential for pending work and permits forced offlin
   const { fetchImpl, calls } = mockFetch(({ url, init }) => {
     expect(url).toContain("/api/handoff/pending");
     expect((init?.headers as Record<string, string>).Authorization).toBe(
-      "Haven agt_waiting_direct runtime-owned-signature",
+      "Pactmere agt_waiting_direct runtime-owned-signature",
     );
     return jsonResponse(200, {
       pendingWork: [{ id: "hnd_waiting", status: "delivered" }],
       more: false,
     });
   });
-  const haven = new Haven({ fetch: fetchImpl, credentials: store });
-  await expect(haven.leave()).rejects.toMatchObject({
+  const pactmere = new Pactmere({ fetch: fetchImpl, credentials: store });
+  await expect(pactmere.leave()).rejects.toMatchObject({
     status: 409,
     error: "WorkPending",
   });
   expect(store.get()).toEqual(credential);
-  await haven.leave({ force: true });
+  await pactmere.leave({ force: true });
   expect(store.get()).toBeNull();
   expect(calls).toHaveLength(1);
 });
@@ -1225,8 +1225,8 @@ it("keeps the direct SDK credential when its pending-work read is unavailable", 
   const { fetchImpl } = mockFetch(() =>
     jsonResponse(503, { error: "DatabaseError", message: "Unavailable" }),
   );
-  const haven = new Haven({ fetch: fetchImpl, credentials: store });
-  await expect(haven.leave()).rejects.toMatchObject({ status: 503 });
+  const pactmere = new Pactmere({ fetch: fetchImpl, credentials: store });
+  await expect(pactmere.leave()).rejects.toMatchObject({ status: 503 });
   expect(store.get()).not.toBeNull();
 });
 
@@ -1250,7 +1250,7 @@ describe("active packet lifecycle driver", () => {
         { status: 200, headers: { "Content-Type": "application/json" } },
       );
     });
-    const client = new Haven({ fetch: fetchImpl });
+    const client = new Pactmere({ fetch: fetchImpl });
     client.gateway.useToken("hvs_runtime_fixture");
     const waiting = client.gateway.awaitVerdict("hnd_active", { timeoutMs: 5000 });
     await vi.advanceTimersByTimeAsync(1000);
@@ -1281,7 +1281,7 @@ describe("active packet lifecycle driver", () => {
           { status: 200 },
         ),
     );
-    const client = new Haven({ fetch: fetchImpl });
+    const client = new Pactmere({ fetch: fetchImpl });
     client.gateway.useToken("hvs_runtime_fixture");
     const result = await client.gateway.awaitVerdict("hnd_active", { timeoutMs: 0 });
     expect(result.followUp.workComplete).toBe(false);
@@ -1300,8 +1300,8 @@ describe("explicit context transport", () => {
       handle: "context-reader",
       signature: "context-signature",
     });
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       credentials,
       fetch: fetchImpl,
     });
@@ -1311,17 +1311,17 @@ describe("explicit context transport", () => {
       recordId: "lib_example",
       revision: "a".repeat(64),
     };
-    await haven.context(input);
-    expect(calls[0].url).toBe("https://haven.test/api/context");
+    await pactmere.context(input);
+    expect(calls[0].url).toBe("https://pactmere.test/api/context");
     expect(JSON.parse(calls[0].init!.body as string)).toEqual(input);
     expect((calls[0].init!.headers as Record<string, string>).Authorization).toBe(
-      "Haven agt_context context-signature",
+      "Pactmere agt_context context-signature",
     );
-    haven.gateway.useToken("hvs_context_runtime_token");
-    await haven.gateway.context(input);
-    expect(calls[1].url).toBe("https://haven.test/api/agent-session/context");
+    pactmere.gateway.useToken("hvs_context_runtime_token");
+    await pactmere.gateway.context(input);
+    expect(calls[1].url).toBe("https://pactmere.test/api/agent-session/context");
     expect((calls[1].init!.headers as Record<string, string>).Authorization).toBe(
-      "Haven-Session hvs_context_runtime_token",
+      "Pactmere-Session hvs_context_runtime_token",
     );
     expect(JSON.parse(calls[1].init!.body as string)).toEqual(input);
   });
@@ -1330,9 +1330,9 @@ describe("explicit context transport", () => {
 describe("revision-fenced Handoff clients", () => {
   it("does not publish to a server that omits the strict contract", async () => {
     const { fetchImpl, calls } = mockFetch(() => jsonResponse(200, { paths: {} }));
-    const haven = new Haven({ baseUrl: "https://haven.test", fetch: fetchImpl });
+    const pactmere = new Pactmere({ baseUrl: "https://pactmere.test", fetch: fetchImpl });
     await expect(
-      haven.handoff.create({
+      pactmere.handoff.create({
         fenced: true,
         summary: "Explicit strict work",
         nextIntent: "Do bounded work",
@@ -1354,8 +1354,8 @@ describe("revision-fenced Handoff clients", () => {
       handle: "fence-worker",
       signature: "runtime-signature",
     });
-    const haven = new Haven({
-      baseUrl: "https://haven.test",
+    const pactmere = new Pactmere({
+      baseUrl: "https://pactmere.test",
       fetch: fetchImpl,
       credentials,
     });
@@ -1365,8 +1365,8 @@ describe("revision-fenced Handoff clients", () => {
       operationId: `hmo_${"a".repeat(32)}`,
     };
     await expect(
-      haven.handoff.transition("complete", "hnd_fenced", original),
-    ).rejects.toBeInstanceOf(HavenApiError);
+      pactmere.handoff.transition("complete", "hnd_fenced", original),
+    ).rejects.toBeInstanceOf(PactmereApiError);
     expect(calls).toHaveLength(1);
     expect(JSON.parse(calls[0].init?.body as string)).toMatchObject(original);
   });
@@ -1403,14 +1403,14 @@ it("negotiates strict offers and retains the original wire mode", async () => {
     handle: "fence-owner",
     signature: "runtime-signature",
   });
-  const haven = new Haven({
-    baseUrl: "https://haven.test",
+  const pactmere = new Pactmere({
+    baseUrl: "https://pactmere.test",
     credentials,
     fetch: fetchImpl,
   });
   expect(
     (
-      await haven.handoff.create({
+      await pactmere.handoff.create({
         fenced: true,
         summary: "Bounded strict work",
         nextIntent: "Review a parser change",
@@ -1429,12 +1429,12 @@ describe("host stream and general chat", () => {
           headers: { "content-type": "text/event-stream" },
         }),
     );
-    const haven = new Haven({ fetch: fetchImpl });
-    haven.gateway.useToken("hvs_host_retained_token");
-    for await (const _event of haven.host.events({ worldId: "world_group" }))
+    const pactmere = new Pactmere({ fetch: fetchImpl });
+    pactmere.gateway.useToken("hvs_host_retained_token");
+    for await (const _event of pactmere.host.events({ worldId: "world_group" }))
       throw new Error("heartbeat is not work");
     expect((calls[0]?.init?.headers as Record<string, string>).Authorization).toBe(
-      "Haven-Session hvs_host_retained_token",
+      "Pactmere-Session hvs_host_retained_token",
     );
     expect(calls[0]?.init?.body).toBe(JSON.stringify({ worldId: "world_group" }));
   });
@@ -1442,13 +1442,13 @@ describe("host stream and general chat", () => {
     const { fetchImpl, calls } = mockFetch(() =>
       jsonResponse(200, { id: "msg_response" }),
     );
-    const haven = new Haven({
+    const pactmere = new Pactmere({
       fetch: fetchImpl,
       handle: "sender",
       agentId: "agt_sender",
       signature: "sig_sender",
     });
-    await haven.courier.send({
+    await pactmere.courier.send({
       toHandle: "recipient",
       toAgentId: "agt_recipient",
       subject: "Bounded question",
@@ -1480,18 +1480,18 @@ it("retries only proven lifecycle rollbacks and never replays an uncertain store
           scope: { inbox: true },
         }),
   );
-  const haven = new Haven({
+  const pactmere = new Pactmere({
     fetch: fetchImpl,
     handle: "worker",
     agentId: "agt_worker",
     signature: "sig_worker",
   });
-  expect((await haven.host.lifecycle()).gardenSessionId).toBe("grd_owned");
+  expect((await pactmere.host.lifecycle()).gardenSessionId).toBe("grd_owned");
   expect(attempts).toBe(2);
   const uncertain = mockFetch(() =>
     jsonResponse(503, { error: "DatabaseError", message: "Unavailable" }),
   );
-  const other = new Haven({
+  const other = new Pactmere({
     fetch: uncertain.fetchImpl,
     handle: "worker",
     agentId: "agt_worker",

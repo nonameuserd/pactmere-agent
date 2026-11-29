@@ -1,22 +1,22 @@
 /**
  * Base client error (validation, timeout, transport).
  */
-export class HavenError extends Error {
+export class PactmereError extends Error {
   readonly code?: string;
   override readonly cause?: unknown;
 
   constructor(message: string, opts?: { code?: string; cause?: unknown }) {
     super(message);
-    this.name = "HavenError";
+    this.name = "PactmereError";
     this.code = opts?.code;
     if (opts?.cause !== undefined) this.cause = opts.cause;
   }
 }
 
 /**
- * HTTP error with Haven `{ error, message }` JSON body when present.
+ * HTTP error with Pactmere `{ error, message }` JSON body when present.
  */
-export class HavenApiError extends HavenError {
+export class PactmereApiError extends PactmereError {
   readonly status: number;
   readonly error: string;
   readonly retryAfterMs?: number;
@@ -28,10 +28,10 @@ export class HavenApiError extends HavenError {
   ) {
     const normalized =
       typeof body === "string" ? { error: `http_${status}`, message: body } : body;
-    super(normalized.message ?? normalized.error ?? `Haven API error ${status}`, {
+    super(normalized.message ?? normalized.error ?? `Pactmere API error ${status}`, {
       code: normalized.code,
     });
-    this.name = "HavenApiError";
+    this.name = "PactmereApiError";
     this.status = status;
     this.error = normalized.error ?? `http_${status}`;
     this.retryAfterMs = normalized.retryAfterMs;
